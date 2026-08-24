@@ -22,8 +22,8 @@ make clean && make all
 ```
 
 This generates:
-- `build/houdinid`: Server daemon
-- `build/houdini`: Client CLI
+- `build/houdinid`: Server daemon (and `build/server` symlink)
+- `build/houdini`: Client CLI (and `build/client` symlink)
 
 ---
 
@@ -97,3 +97,9 @@ make test
 # Run tests under Valgrind memory check
 make memcheck
 ```
+
+---
+
+## License
+
+MIT License
