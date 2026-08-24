@@ -1,134 +1,105 @@
-# Houdini File Server (HoudiniFS) 
-A lightweight, self-destructing file server that automatically deletes files after their expiration time.
+# HoudiniFS
 
-## Key Features 
+Ephemeral, self-destructing file storage service and CLI written in C (POSIX / Linux & Unix-like systems).
 
-- **Self-destructing files** - Set expiration time in seconds
-- **Simple CLI interface** - Easy server/client operation
-- **Lightweight** - Written in pure C
-- **Secure transfers** - Files never leave your local network
-- **Automatic cleanup** - Background thread removes expired files
+Files uploaded to HoudiniFS are assigned a Time-To-Live (TTL) or single-use burn-on-read flag. When a file expires or is retrieved in burn-on-read mode, the server overwrites the file bytes with zeros (`0x00`) and deletes it from disk.
 
-## Technical Highlights 
+---
 
-- **TCP socket programming** with proper error handling
-- **Multi-threaded architecture** (pthreads for background cleanup)
-- **Network byte order conversion** (htonl/ntohl)
-- **File I/O operations** with chunked transfers
-- **Makefile build system** for easy compilation
+## Requirements
 
-## Installation & Setup 
+- Linux, macOS, BSD, or WSL (POSIX-compliant OS)
+- GCC or Clang
+- POSIX Threads (`pthread`)
+- GNU Make
 
-### Requirements
-- Linux/macOS(unix based OS)
-- GCC compiler
-- Basic terminal knowledge
+---
 
-### Build Instructions
+## Build
+
 ```bash
-git clone https://github.com/yourusername/HoudiniFS.git
-cd HoudiniFS
-make
+make clean && make all
 ```
 
-This creates two binaries in the `build/` directory:
-* `server` - The file server daemon
-* `client` - The upload client
+This generates:
+- `build/houdinid`: Server daemon (and `build/server` symlink)
+- `build/houdini`: Client CLI (and `build/client` symlink)
 
-## Usage 
+---
 
-### Starting the Server
+## Quick Start
+
+### 1. Start the Server Daemon
+
 ```bash
-./build/server &  # Run in background
+./build/houdinid
+# Or run on a custom port:
+./build/houdinid 9000
 ```
 
-### Uploading Files
+### 2. Use the Client CLI
+
 ```bash
-./build/client /path/to/file SERVER_IP EXPIRY_SECONDS
+# Upload a file with 15 minutes TTL
+./build/houdini upload notes.txt --ttl 15m
+
+# Upload in burn-on-read mode (deleted after 1 download)
+./build/houdini upload secret.env --ttl 1h --burn
+
+# List active files and remaining countdowns
+./build/houdini list
+
+# Download an active file
+./build/houdini download notes.txt -o ./retrieved.txt
+
+# Reschedule expiration time
+./build/houdini expire notes.txt --in 30s
+
+# Manually burn/shred a file immediately
+./build/houdini burn notes.txt
+
+# Schedule a local file to self-destruct (detached background worker)
+./build/houdini local-burn ./scratch.log --in 10m
 ```
 
-Example:
+---
+
+## CLI Reference
+
+```
+usage: houdini <command> [args] [options]
+
+commands:
+  upload <file> [--ttl <dur>] [--burn]   Upload file with TTL
+  download <file> [-o <dest>]            Download an active file
+  list                                   List active files and TTLs
+  expire <file> --in <dur>               Update expiration countdown
+  burn <file>                            Delete a file immediately
+  local-burn <file> --in <dur>           Schedule local file deletion
+  ping                                   Check server connectivity
+
+options:
+  --ttl, -t <dur>   Time-to-live (e.g. 30s, 5m, 2h, 1d)
+  --in, -i <dur>    Expiration delay (e.g. 10s, 1m, 3h)
+  --burn, -b        Burn-on-read (delete after single download)
+  --server, -s <ip> Server IP (default: 127.0.0.1)
+  --port, -p <port> Server port (default: 9000)
+```
+
+---
+
+## Testing
+
 ```bash
-./build/client secret_document.pdf 192.168.1.100 10
+# Run integration tests
+make test
+
+# Run tests under Valgrind memory check
+make memcheck
 ```
 
-(Uploads file, auto-deletes after 10 secondss)
+---
 
-## Architecture Overview 
-```
-HoudiniFS/
-├── build/           # Compiled binaries
-├── files/           # File storage directory
-│   └── .gitkeep     # Maintains directory structure
-├── src/
-│   ├── server.c     # Main server logic
-│   └── client.c     # Client implementation
-├── Makefile         # Build configuration
-└── .gitignore       # Ignore build artifacts
-```
+## License
 
-## Technical Deep Dive 
-
-### Server Operation
-1. Creates TCP socket on port 9000
-2. Spawns background cleanup thread
-3. For each client:
-   * Receives filename, size, and expiry
-   * Validates file size (<10MB)
-   * Streams file chunks to disk
-   * Records expiry timestamp
-
-### Cleanup Thread
-* Runs every 60 seconds
-* Scans `expiry.db` for expired files
-* Removes expired files from disk
-* Maintains database integrity
-
-### Client Operation
-1. Validates input file
-2. Connects to server
-3. Sends metadata (filename, size, expiry)
-4. Streams file in 4KB chunks
-
-## Performance Characteristics 
-* Handles files up to 10MB
-* Supports multiple concurrent uploads
-* Minimal memory overhead (~2MB resident)
-* Cleanup adds <1% CPU load
-
-## Security Considerations 
-* No authentication (intended for LAN use)
-* Filename sanitization recommended
-* Size validation prevents DoS
-* Files never leave your local network
-
-#  Use Cases for Houdini File Server
-
-Houdini File Server is designed for **temporary and secure file sharing**. It automatically deletes files after a user-defined time, ensuring sensitive data does not stay longer than needed.
-
-##  Practical Applications
-
-- **Secure Temporary File Sharing**  
-  Share sensitive files like credentials, passwords, or important documents that self-delete after a set duration — minimizing the risk of leaks.
-
-- **Internal Team Transfers**  
-  Easily move files across team members without manual cleanup. Files are automatically removed after their expiration time, keeping shared storage neat.
-
-- **Academic or Workshop Demonstrations**  
-  Professors, trainers, or speakers can share assignment files, resources, or example files with attendees, which expire after the event ends.
-
-- **Temporary Backup Drops**  
-  Use Houdini File Server to move files temporarily between personal devices or workstations, without permanent cloud storage involvement.
-
-- **Compliance with Minimal Data Retention Policies**  
-  Industries like finance, healthcare, or law often require strict short-term data retention. Houdini File Server enforces expiration automatically to assist with compliance.
-
-##  Why Call It "Houdini"?
-
-Just like the magician **Harry Houdini** who was famous for disappearing acts, the files sent to Houdini File Server **"vanish" automatically** after a certain time — **making them disappear like magic**!
-
-
-
-
-## License 
-MIT License - Free for personal and commercial use
+MIT License
