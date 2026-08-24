@@ -68,6 +68,7 @@ static void handle_upload(int sock, const request_header_t *req) {
 
     printf("upload: %s (%lu bytes, ttl=%us, flags=0x%02x)\n",
            req->filename, (unsigned long)req->file_size, req->ttl_secs, req->flags);
+    fflush(stdout);
 
     send_response(sock, STATUS_OK, "upload complete", 0);
 }

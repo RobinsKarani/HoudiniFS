@@ -252,6 +252,7 @@ int registry_sweep_and_purge(void) {
             if (get_file_path(registry_table[i].filename, path, sizeof(path)) == 0) {
                 secure_shred_and_unlink(path);
                 printf("reaper: purged %s\n", registry_table[i].filename);
+                fflush(stdout);
             }
             modified = 1;
         } else {
