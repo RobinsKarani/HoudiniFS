@@ -1,16 +1,15 @@
 # HoudiniFS
 
-Ephemeral, self-destructing file storage service and CLI written in C (POSIX / Linux & Unix-like systems).
+A file server where uploaded files delete themselves after a set time.
 
-Files uploaded to HoudiniFS are assigned a Time-To-Live (TTL) or single-use burn-on-read flag. When a file expires or is retrieved in burn-on-read mode, the server overwrites the file bytes with zeros (`0x00`) and deletes it from disk.
+Upload a file with a TTL. When the timer runs out, the server overwrites the file with zeros and removes it from disk.
 
 ---
 
 ## Requirements
 
-- Linux, macOS, BSD, or WSL (POSIX-compliant OS)
+- Linux, macOS, BSD, or WSL
 - GCC or Clang
-- POSIX Threads (`pthread`)
 - GNU Make
 
 ---
@@ -18,48 +17,43 @@ Files uploaded to HoudiniFS are assigned a Time-To-Live (TTL) or single-use burn
 ## Build
 
 ```bash
-make clean && make all
+make
 ```
 
-This generates:
-- `build/houdinid`: Server daemon (and `build/server` symlink)
-- `build/houdini`: Client CLI (and `build/client` symlink)
+Produces `build/houdinid` (server) and `build/houdini` (client).
 
 ---
 
-## Quick Start
+## Usage
 
-### 1. Start the Server Daemon
-
+Start the server:
 ```bash
 ./build/houdinid
-# Or run on a custom port:
-./build/houdinid 9000
 ```
 
-### 2. Use the Client CLI
-
+Upload a file with a 10-minute expiry:
 ```bash
-# Upload a file with 15 minutes TTL
-./build/houdini upload notes.txt --ttl 15m
+./build/houdini upload secret.txt --ttl 10m
+```
 
-# Upload in burn-on-read mode (deleted after 1 download)
-./build/houdini upload secret.env --ttl 1h --burn
+Download it before it expires:
+```bash
+./build/houdini download secret.txt -o ./out.txt
+```
 
-# List active files and remaining countdowns
+See all active files and their remaining time:
+```bash
 ./build/houdini list
+```
 
-# Download an active file
-./build/houdini download notes.txt -o ./retrieved.txt
+Delete a file immediately:
+```bash
+./build/houdini burn secret.txt
+```
 
-# Reschedule expiration time
-./build/houdini expire notes.txt --in 30s
-
-# Manually burn/shred a file immediately
-./build/houdini burn notes.txt
-
-# Schedule a local file to self-destruct (detached background worker)
-./build/houdini local-burn ./scratch.log --in 10m
+Schedule a local file to delete itself (no server needed):
+```bash
+./build/houdini local-burn ./notes.txt --in 5m
 ```
 
 ---
@@ -67,39 +61,24 @@ This generates:
 ## CLI Reference
 
 ```
-usage: houdini <command> [args] [options]
+upload <file> [--ttl <dur>] [--burn]   upload with TTL; --burn deletes after first download
+download <file> [-o <dest>]            download an active file
+list                                   list active files and remaining TTL
+expire <file> --in <dur>               change when a file expires
+burn <file>                            delete a file immediately
+local-burn <file> --in <dur>           delete a local file after a delay
+ping                                   check if the server is running
 
-commands:
-  upload <file> [--ttl <dur>] [--burn]   Upload file with TTL
-  download <file> [-o <dest>]            Download an active file
-  list                                   List active files and TTLs
-  expire <file> --in <dur>               Update expiration countdown
-  burn <file>                            Delete a file immediately
-  local-burn <file> --in <dur>           Schedule local file deletion
-  ping                                   Check server connectivity
-
-options:
-  --ttl, -t <dur>   Time-to-live (e.g. 30s, 5m, 2h, 1d)
-  --in, -i <dur>    Expiration delay (e.g. 10s, 1m, 3h)
-  --burn, -b        Burn-on-read (delete after single download)
-  --server, -s <ip> Server IP (default: 127.0.0.1)
-  --port, -p <port> Server port (default: 9000)
+--ttl / --in accept: 30s, 5m, 2h, 1d
+--server <ip>   (default: 127.0.0.1)
+--port <port>   (default: 9000)
 ```
 
 ---
 
-## Testing
+## Tests
 
 ```bash
-# Run integration tests
-make test
-
-# Run tests under Valgrind memory check
-make memcheck
+make test       # run integration tests
+make memcheck   # run tests under Valgrind
 ```
-
----
-
-## License
-
-MIT License
